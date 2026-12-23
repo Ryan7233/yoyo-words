@@ -1,16 +1,17 @@
 // 离线缓存（仅在 localhost / HTTPS 等安全上下文下生效）
 const CACHE_PREFIX = 'yoyo-words-';
-const CACHE = `${CACHE_PREFIX}v33`;
+const CACHE = `${CACHE_PREFIX}v34`;
 const ASSETS = [
   './',
   './index.html',
   './manifest.webmanifest',
   './dictation.html',
-  './css/style.css?v=33',
-  './js/app.js?v=33',
-  './js/dictation-page.js?v=33',
+  './css/style.css?v=34',
+  './js/app.js?v=34',
+  './js/dictation-page.js?v=34',
   './js/dictation.js',
   './js/dictation-core.js',
+  './js/clips.js',
   './js/words.js',
   './js/engine.js',
   './js/storage.js',

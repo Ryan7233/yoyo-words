@@ -6,21 +6,30 @@ import {
   normalizeItems, parseHashItems, MSG_READY, MSG_START, MSG_RESULT, MSG_CLOSE,
 } from './dictation-core.js';
 import { mountDictation } from './dictation.js';
-import { selectVoice, naturalRate } from './speech.js';
+import { createClipPlayer, dictationText, DICTATION_RATE } from './clips.js';
+import { selectVoice } from './speech.js';
 import { WORDS } from './words.js';
 
 const root = document.getElementById('app');
 const embedded = window.parent !== window;
 
-// —— 朗读：只保留 iOS 上必要的两条保护 ——
+// —— 朗读：先放花园的慢速录音；没录过或放不出来，才用下面的系统声音 ——
+// 系统声音只保留 iOS 上必要的两条保护：
 // cancel() 后立刻 speak() 会被丢掉，所以稍等再说；高级音色不出声就换系统默认声音
 let silentVoice = null;
-function speak(text) {
+let systemRun = 0; // 换了一句或停下以后，旧的重试不再出声
+function stopSystem() {
+  systemRun += 1;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+}
+function speakWithSystem(text) {
   if (!('speechSynthesis' in window)) return;
   let busy = false;
   try { busy = speechSynthesis.speaking || speechSynthesis.pending; } catch { busy = false; }
-  speechSynthesis.cancel();
+  stopSystem();
+  const run = systemRun;
   const play = (useVoice) => {
+    if (run !== systemRun) return;
     const utterance = new SpeechSynthesisUtterance(text);
     const voice = useVoice ? selectVoice(speechSynthesis.getVoices(), 'en-GB') : null;
     if (voice && voice !== silentVoice) {
@@ -29,14 +38,14 @@ function speak(text) {
     } else {
       utterance.lang = 'en-GB';
     }
-    utterance.rate = naturalRate(0.8, utterance.lang, text);
+    utterance.rate = DICTATION_RATE;
     let started = false;
     utterance.onstart = () => { started = true; };
     if (speechSynthesis.paused) speechSynthesis.resume();
     speechSynthesis.speak(utterance);
     if (useVoice) {
       setTimeout(() => {
-        if (started) return;
+        if (started || run !== systemRun) return;
         silentVoice = utterance.voice;
         speechSynthesis.cancel();
         setTimeout(() => play(false), 80);
@@ -46,6 +55,8 @@ function speak(text) {
   if (busy) setTimeout(() => play(true), 60);
   else play(true);
 }
+
+const player = createClipPlayer(speakWithSystem, stopSystem);
 
 // Words 词库里有的词，补上图标和中文
 const LEXICON = new Map(WORDS.map((w) => [w.en.toLowerCase(), w]));
@@ -65,17 +76,20 @@ function start(rawItems, finishLabel, selfCheck = true) {
   const items = enrich(normalizeItems(rawItems));
   if (!items.length) return showEmpty();
   started = true;
+  player.preload(items.map(dictationText));
   mountDictation(root, {
     items,
-    speak,
+    speak: player.speak,
     title: selfCheck ? '✍️ 今日默写' : '📝 小听写',
     selfCheck,
     finishLabel: finishLabel || (embedded ? '🌷 回花园' : '完成'),
     onFinish(summary) {
+      player.stop();
       post({ type: MSG_RESULT, summary, at: new Date().toISOString() });
       if (!embedded) location.href = './';
     },
     onExit() {
+      player.stop();
       post({ type: MSG_CLOSE });
       if (!embedded) location.href = './';
     },

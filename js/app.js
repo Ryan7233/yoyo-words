@@ -17,6 +17,7 @@ import {
   formatDefinition,
 } from './engine.js';
 import { mountDictation } from './dictation.js';
+import { createClipPlayer, dictationText, DICTATION_RATE } from './clips.js';
 import {
   createStorage, PROFILES, findProfile, encodeBackup, decodeBackup,
 } from './storage.js';
@@ -75,7 +76,7 @@ function later(fn, delay) {
 }
 
 // 版本号：每次发布跟着 sw.js 的 CACHE 一起改，方便确认是否更新到最新
-const APP_VERSION = 'v33';
+const APP_VERSION = 'v34';
 
 // 强制更新：只注销当前应用的 Service Worker、清理本应用缓存，再带时间戳重载。
 async function forceUpdate() {
@@ -182,7 +183,7 @@ function utteranceFor(part, useVoice = true) {
   } else {
     utterance.lang = lang;
   }
-  utterance.rate = naturalRate(state.speechRate, utterance.lang, text);
+  utterance.rate = part.rate ?? naturalRate(state.speechRate, utterance.lang, text);
   utterance.pitch = 1;
   utterance.volume = 1;
   return utterance;
@@ -1489,14 +1490,19 @@ function showDictation(scope) {
   const node = el('<div class="dictation-host"></div>');
   render(node);
   document.body.classList.add('dictating');
+  // 和花园的每日默写同一套声音：慢速录音优先，没有录音的词用放慢的系统声音
+  const player = createClipPlayer((text) => speak(text, 'en-GB', { rate: DICTATION_RATE }), stopSpeech);
+  const items = picked.map((w) => ({ word: w.en.toLowerCase(), kind: 'review', zh: w.zh, emoji: w.emoji }));
+  player.preload(items.map(dictationText));
   const leave = () => {
+    player.stop();
     handle.destroy();
     document.body.classList.remove('dictating');
     showCollection(scope);
   };
   const handle = mountDictation(node, {
-    items: picked.map((w) => ({ word: w.en.toLowerCase(), kind: 'review', zh: w.zh, emoji: w.emoji })),
-    speak,
+    items,
+    speak: player.speak,
     finishLabel: '返回',
     onFinish(summary) {
       const d = pdata();
