@@ -5,6 +5,7 @@
 import {
   firstStage, recordCheck, recordWritten, keepFirstInk, canSkip, markSkipped, summarizeDictation, INK_WIDTH,
 } from './dictation-core.js';
+import { dictationText } from './clips.js';
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
@@ -240,7 +241,7 @@ export function mountDictation(root, options) {
       sync();
     }
     bind();
-    if (stage !== 'check') speak(item.word);
+    if (stage !== 'check') speak(dictationText(item));
   }
 
   function showDone() {
@@ -293,7 +294,7 @@ export function mountDictation(root, options) {
         switch (btn.dataset.act) {
           case 'exit': return onExit();
           case 'start': idx = 0; return go(firstStage(items[0]));
-          case 'say': return speak(item.word);
+          case 'say': return speak(dictationText(item));
           case 'cover': pad.clear(); return go('write');
           case 'clear': return pad.clear();
           case 'written':

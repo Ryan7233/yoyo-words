@@ -39,6 +39,7 @@ export function normalizeItems(raw) {
       kind: KINDS.has(item.kind) ? item.kind : 'new',
       zh: cleanText(item.zh, 24),
       emoji: cleanText(item.emoji, 8),
+      sentence: cleanText(item.sentence, 160),
     });
     if (out.length >= DICTATION_MAX_WORDS) break;
   }
